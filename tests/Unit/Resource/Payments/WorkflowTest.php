@@ -6,7 +6,9 @@ namespace Jojeringnax\Airwallex\Tests\Unit\Resource\Payments;
 
 use Jojeringnax\Airwallex\Exception\ApiException;
 use Jojeringnax\Airwallex\Exception\ConfigurationException;
+use Jojeringnax\Airwallex\Exception\ProtocolException;
 use Jojeringnax\Airwallex\Exception\TransportException;
+use Jojeringnax\Airwallex\Exception\ValidationException;
 use Jojeringnax\Airwallex\RetryPolicy;
 use Jojeringnax\Airwallex\Tests\Support\HttpTestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -16,6 +18,74 @@ use RuntimeException;
 final class WorkflowTest extends HttpTestCase
 {
     private const string LOGIN = '{"token":"synthetic-token","expires_at":"2030-01-01T00:00:00Z"}';
+
+    public function testCustomerClientSecretIsExplicitAndFollowsTheDelegatedAccount(): void
+    {
+        $http = $this->scenario([
+            [201, self::LOGIN],
+            [200, '{"client_secret":"synthetic-browser-only","expired_time":"2030-01-01T01:00:00.123+01:00"}'],
+        ]);
+        $credential = $this->client($http)->forConnectedAccount('acct_A')
+            ->payments()->customers()->generateClientSecret('customer/A');
+
+        $request = $http->requests[1];
+        self::assertSame('GET', $request->getMethod());
+        self::assertStringEndsWith(
+            '/api/v1/pa/customers/customer%2FA/generate_client_secret',
+            (string) $request->getUri(),
+        );
+        self::assertSame('acct_A', $request->getHeaderLine('x-on-behalf-of'));
+        self::assertSame('2026-08-21', $request->getHeaderLine('x-api-version'));
+        self::assertSame('', (string) $request->getBody());
+        self::assertSame([
+            'customer_id' => 'customer/A',
+            'client_secret' => 'synthetic-browser-only',
+            'expired_time' => '2030-01-01T01:00:00.123+01:00',
+        ], $credential->expose());
+        self::assertStringNotContainsString('synthetic-browser-only', json_encode($credential, JSON_THROW_ON_ERROR));
+        self::assertStringNotContainsString('synthetic-browser-only', print_r($credential, true));
+        self::assertStringNotContainsString('synthetic-browser-only', var_export($credential, true));
+        $this->expectException(\LogicException::class);
+        serialize($credential);
+    }
+
+    public function testCustomerClientSecretRejectsAnInvalidIdBeforeAuthentication(): void
+    {
+        $http = $this->scenario([]);
+        $this->expectException(ValidationException::class);
+        $this->client($http)->payments()->customers()->generateClientSecret('');
+    }
+
+    public function testCustomerClientSecretDoesNotReplayCredentialIssuance(): void
+    {
+        $http = $this->scenario([[201, self::LOGIN], [503, '{"code":"internal_error"}']]);
+        $payments = $this->client($http, retryPolicy: new RetryPolicy(maxAttempts: 2))->payments();
+
+        try {
+            $payments->customers()->generateClientSecret('customer-A');
+            self::fail('Credential issuance unexpectedly succeeded.');
+        } catch (ApiException $error) {
+            self::assertSame(503, $error->httpStatus());
+            self::assertCount(2, $http->requests);
+        }
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function invalidClientSecretResponses(): iterable
+    {
+        yield 'missing secret' => ['{"expired_time":"2030-01-01T00:00:00Z"}'];
+        yield 'non-string secret' => ['{"client_secret":true,"expired_time":"2030-01-01T00:00:00Z"}'];
+        yield 'numeric token' => ['{"client_secret":123,"expired_time":"2030-01-01T00:00:00Z"}'];
+        yield 'malformed expiration' => ['{"client_secret":"synthetic-browser-only","expired_time":"tomorrow"}'];
+    }
+
+    #[DataProvider('invalidClientSecretResponses')]
+    public function testCustomerClientSecretRejectsMalformedResponses(string $response): void
+    {
+        $http = $this->scenario([[201, self::LOGIN], [200, $response]]);
+        $this->expectException(ProtocolException::class);
+        $this->client($http)->payments()->customers()->generateClientSecret('customer-A');
+    }
 
     public function testCustomerConsentAndSavedMerchantChargeKeepNativeFieldsAndExactAmounts(): void
     {

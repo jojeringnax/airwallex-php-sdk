@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Jojeringnax\Airwallex\Resource\Payments;
 
+use Jojeringnax\Airwallex\Exception\ProtocolException;
+use Jojeringnax\Airwallex\Exception\ValidationException;
+use Jojeringnax\Airwallex\Internal\Schema\Validator;
 use SensitiveParameter;
 
 final class Customers extends Resource
@@ -26,6 +29,22 @@ final class Customers extends Resource
     public function retrieve(#[SensitiveParameter] string $id): array
     {
         return $this->call('retrieveCustomer', ids: ['id' => $id]);
+    }
+
+    public function generateClientSecret(#[SensitiveParameter] string $id): CustomerClientSecret
+    {
+        $response = $this->call('generateClientSecret', ids: ['id' => $id]);
+        $secret = $response['client_secret'] ?? null;
+        $expiry = $response['expired_time'] ?? null;
+        if (!is_string($secret) || trim($secret) === '' || !is_string($expiry)) {
+            throw new ProtocolException('Airwallex Customer client secret or expiration is missing or invalid.');
+        }
+        try {
+            Validator::timestamp($expiry);
+        } catch (ValidationException) {
+            throw new ProtocolException('Airwallex Customer client secret expiration is invalid.');
+        }
+        return new CustomerClientSecret($id, $expiry, $secret);
     }
 
     /**

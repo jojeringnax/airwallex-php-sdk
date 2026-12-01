@@ -25,6 +25,7 @@ final class JsonCodec
     /**
      * @param list<string> $decimalPaths
      * @param list<string> $integerPaths
+     * @param list<string> $stringPaths
      * @return array<array-key, mixed>
      */
     public function decodeObject(
@@ -32,8 +33,9 @@ final class JsonCodec
         array $decimalPaths = [],
         array $integerPaths = [],
         bool $preserveObjects = false,
+        array $stringPaths = [],
     ): array {
-        $parser = new JsonParser($json, $decimalPaths, $integerPaths, $preserveObjects);
+        $parser = new JsonParser($json, $decimalPaths, $integerPaths, $preserveObjects, $stringPaths);
         $result = $parser->parse();
         if (!$parser->rootIsObject() || (!is_array($result) && !$result instanceof stdClass)) {
             throw new ProtocolException('Expected a JSON object response.');

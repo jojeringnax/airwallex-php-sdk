@@ -4,18 +4,18 @@ The PHP resource methods below implement the accepted [Payments inventory](api-c
 
 ## Operations and authorization
 
-All paths below follow `/api/v1/pa`. The selected endpoint metadata independently reports `x-resourceLevel=account`, `x-oboSupported=true`, and `payment_acceptance:read` for reads or `payment_acceptance:write` for mutations. Authenticate using account-authorized API-key credentials and optional login account selection, or independently eligible platform delegation. See [account ownership](connected-account-contracts.md#credential-and-request-contexts) and [client configuration](client-configuration.md).
+All paths below follow `/api/v1/pa`. The selected endpoint metadata reports `x-resourceLevel=account` and `x-oboSupported=true`. The documented scoped-key grants are `payment_acceptance:read` for resource reads and `payment_acceptance:write` for mutations. Customer client-secret generation has separate metadata described below. Authenticate using account-authorized API-key credentials and optional login account selection, or independently eligible platform delegation. See [account ownership](connected-account-contracts.md#credential-and-request-contexts) and [client configuration](client-configuration.md).
 
 | Resource accessor | Public operations | Path details and required input |
 | --- | --- | --- |
-| `customers()` | create, retrieve, list, update | `customers/create`, `customers/{id}`, `customers`, `customers/{id}/update`; create requires `merchant_customer_id` and `request_id`; update requires `request_id` |
+| `customers()` | create, retrieve, list, update, generateClientSecret | `customers/create`, `customers/{id}`, `customers`, `customers/{id}/update`, `customers/{id}/generate_client_secret`; create requires `merchant_customer_id` and `request_id`; update requires `request_id` |
 | `paymentConsents()` | create, retrieve, list, update, verify, continueVerification, disable | `payment_consents` with `/create`, `/{id}`, `/{id}/update`, `/{id}/verify`, `/{id}/verify_continue`, `/{id}/disable`; create requires `customer_id`, `next_triggered_by`, `request_id`; every other mutation requires `request_id` |
 | `paymentMethods()` | retrieve, list | `payment_methods/{id}` and `payment_methods`; no instrument creation/update convenience method |
 | `paymentIntents()` | create, retrieve, list, confirm, continueConfirmation, capture, cancel | `payment_intents` with `/create`, `/{id}`, `/{id}/confirm`, `/{id}/confirm_continue`, `/{id}/capture`, `/{id}/cancel`; create requires `amount`, `currency`, `merchant_order_id`, `request_id`; every action requires `request_id` |
 | `paymentAttempts()` | retrieve, list | `payment_attempts/{id}` and `payment_attempts` |
 | `refunds()` | create, retrieve, list | `refunds/create`, `refunds/{id}` and `refunds`; create requires `request_id` and an Intent or Attempt reference |
 
-Create/update/action calls send POST; retrieve/list send GET. These selected Payments actions all have JSON bodies; disabling a Consent is not bodyless. Omitted optional fields remain omitted. Create Client Secret, Method mutations, Intent update/incremental authorization, funds splitting, terminals and other product APIs have no public resource methods here. The shared provider Intent schema includes funds-split data, but the accepted scope rejects that operation field and enabling WeChat funds splitting locally.
+Create/update calls and Consent and Intent mutations send POST with JSON bodies. Retrieve, list and Customer client-secret generation send GET. Omitted optional fields remain omitted. Method mutations, Intent update/incremental authorization, funds splitting, terminals and other product APIs have no public resource methods here. The shared provider Intent schema includes funds-split data, but the accepted scope rejects that operation field and enabling WeChat funds splitting locally.
 
 `connected_account_id` in Intent/Consent creation describes a platform-owned transaction. It is distinct from a delegated account owning the resource and cannot be combined with `x-on-behalf-of`; the SDK rejects that combination before authentication, including the corresponding list filter. Supplying a known account ID establishes no eligibility or authorization by itself. Cross-account resource rejection remains the provider's responsibility, exercised separately from deterministic header isolation.
 
@@ -30,6 +30,16 @@ Request identity remains consumer supplied. Descriptions constrain most `request
 Typed schema validation and documented local conditional checks cover identity, metadata, selected method payload branches, wallet token branches, ACH/Bacs verification inputs, saved-Method trigger information, pre-authorization capture settings, agreement fields/period units, verification override amounts and continuation payloads. Explicit Method ID reuse retains its operation schema without demanding replacement credentials. Date filters require valid ISO8601 timestamps with explicit timezones and preserve the supplied precision/offset. Remote resource state, authorization windows, remaining refundable/capturable amounts and provider-specific eligibility are evaluated by Airwallex. A named call issues its operation without a hidden preliminary fetch or automatic follow-on financial action.
 
 ## Instruments, confirmation and continuation
+
+For an existing, application-authorized Payments Customer, issue a short-lived credential in the same Payments account. The selected `2026-08-21` endpoint snapshot (`c5837e1bc8edcda1f04fa9122eab0f2f`) identifies account ownership and supports `x-on-behalf-of`. It publishes no scoped-key permission for this operation. The response supplies `client_secret` and `expired_time` and documents 60 minutes of validity. [Generate a Customer client secret](https://www.airwallex.com/docs/api/2026-08-21/payments/customers/generate_client_secret)
+
+```php
+$credential = $client->payments()->customers()->generateClientSecret($ownedCustomerId);
+// Send only to the authorized browser in a private, no-store response.
+$browser = $credential->expose();
+```
+
+`CustomerClientSecret` exposes the requested `customer_id`, provider `expired_time`, and `client_secret` through `expose()`. JSON and debug output omit the secret. Serialization fails. Keep the disclosed array out of logs, caches and jobs. Credential issuance has no automatic retry because the provider publishes no replay guarantee. Airwallex.js uses the Customer credential for Customer-level operations. The application must verify the resulting Consent and Method in the same account before using them. [Airwallex.js Card Element](https://www.airwallex.com/docs/js/payments/card/)
 
 Create a Payments Customer separately from its Billing Customer. Create a Consent with explicit `next_triggered_by=merchant` and applicable `merchant_trigger_reason` for an authorized subsequent charge. Verify using the operation's Method data or an existing Method ID; inspect `status` and `next_action`. The [saved-Consent recipe](../examples/payments-saved-consent.php) executes these accepted account and charge conventions against deterministic fakes. The application verifies buyer ownership and authorization before running it and persists every request identity.
 

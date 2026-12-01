@@ -113,7 +113,7 @@ final class Rules
             if (isset($body['duration'], $body['ends_at']) || ($body['items'] ?? []) === []) {
                 Validator::fail();
             }
-            $items = self::itemObjects($body['items'] ?? []);
+            $items = self::itemObjects($body['items']);
             foreach ($items as $item) {
                 self::itemPrice($item, true, true);
             }

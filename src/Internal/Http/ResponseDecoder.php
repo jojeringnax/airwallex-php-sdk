@@ -22,6 +22,7 @@ final readonly class ResponseDecoder
      * @param list<string> $integerPaths
      * @param list<string> $sensitiveValues
      * @param list<int> $emptyResponseStatuses
+     * @param list<string> $stringPaths
      * @return array<array-key, mixed>
      */
     public function decode(
@@ -31,6 +32,7 @@ final readonly class ResponseDecoder
         #[SensitiveParameter] array $sensitiveValues = [],
         bool $preserveObjects = false,
         array $emptyResponseStatuses = [],
+        array $stringPaths = [],
     ): array {
         $status = $response->getStatusCode();
         try {
@@ -65,7 +67,7 @@ final readonly class ResponseDecoder
         if ($raw === '' && in_array($status, $emptyResponseStatuses, true)) {
             return [];
         }
-        return $this->codec->decodeObject($raw, $decimalPaths, $integerPaths, $preserveObjects);
+        return $this->codec->decodeObject($raw, $decimalPaths, $integerPaths, $preserveObjects, $stringPaths);
     }
 
     /** @param list<string> $sensitiveValues */

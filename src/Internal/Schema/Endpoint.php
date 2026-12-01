@@ -132,6 +132,8 @@ final class Endpoint
         $queryStyles = $this->endpoint['sdkQueryStyles'] ?? [];
         /** @var list<int> $emptyResponseStatuses */
         $emptyResponseStatuses = $this->endpoint['sdkEmptyResponseStatuses'] ?? [];
+        /** @var list<string> $responseStringPaths */
+        $responseStringPaths = $this->endpoint['sdkResponseStringPaths'] ?? [];
         return new Operation(
             method: strtoupper($method),
             path: $path,
@@ -142,6 +144,8 @@ final class Endpoint
             pagination: $pagination,
             queryStyles: $queryStyles,
             emptyResponseStatuses: $emptyResponseStatuses,
+            responseStringPaths: $responseStringPaths,
+            allowReadRetry: ($this->endpoint['sdkAllowReadRetry'] ?? true) === true,
         );
     }
 

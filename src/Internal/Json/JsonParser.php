@@ -17,12 +17,14 @@ final class JsonParser
     /**
      * @param list<string> $decimalPaths
      * @param list<string> $integerPaths
+     * @param list<string> $stringPaths
      */
     public function __construct(
         #[SensitiveParameter] private readonly string $json,
         private readonly array $decimalPaths,
         private readonly array $integerPaths,
         private readonly bool $preserveObjects = false,
+        private readonly array $stringPaths = [],
     ) {
     }
 
@@ -50,7 +52,11 @@ final class JsonParser
             $this->invalid();
         }
         $this->skipWhitespace();
-        return match ($this->peek()) {
+        $token = $this->peek();
+        if ($token !== '"' && in_array($path, $this->stringPaths, true)) {
+            throw new ProtocolException('Expected an Airwallex response field to be a JSON string.');
+        }
+        return match ($token) {
             '{' => $this->object($path, $depth),
             '[' => $this->list($path, $depth),
             '"' => $this->string(),
