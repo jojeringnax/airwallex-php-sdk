@@ -75,6 +75,7 @@ final readonly class ApiTransport
         $encoded = $body === null ? null : $this->codec->encode($body, $operation->requestDecimalPaths);
         $sensitive = $body === null ? [] : $this->scalarValues($body);
         $sensitive = [...$sensitive, ...$this->scalarValues($query)];
+        $retryable = $operation->method === 'GET' && $operation->allowReadRetry;
         $authRefreshed = false;
         for ($attempt = 1;; $attempt++) {
             $token = $this->tokens->token();
@@ -98,23 +99,24 @@ final readonly class ApiTransport
                     [...$sensitive, ...$this->tokens->sensitiveValues()],
                     preserveObjects: $this->preserveResponseObjects,
                     emptyResponseStatuses: $operation->emptyResponseStatuses,
+                    stringPaths: $operation->responseStringPaths,
                 );
             } catch (ApiException $error) {
                 if ($error->httpStatus() === 401) {
                     $this->tokens->invalidate();
-                    if ($operation->method === 'GET' && !$authRefreshed && $attempt < $this->retryPolicy->maxAttempts) {
+                    if ($retryable && !$authRefreshed && $attempt < $this->retryPolicy->maxAttempts) {
                         $authRefreshed = true;
                         continue;
                     }
                 }
                 if (
-                    $operation->method !== 'GET' || $attempt >= $this->retryPolicy->maxAttempts
+                    !$retryable || $attempt >= $this->retryPolicy->maxAttempts
                     || !in_array($error->httpStatus(), [429, 500, 502, 503, 504], true)
                 ) {
                     throw $error;
                 }
             } catch (TransportException $error) {
-                if ($operation->method !== 'GET' || $attempt >= $this->retryPolicy->maxAttempts) {
+                if (!$retryable || $attempt >= $this->retryPolicy->maxAttempts) {
                     throw $error;
                 }
             }

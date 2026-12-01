@@ -6,7 +6,9 @@
     "path": "airwallex-openapi-2026-08-21.yaml",
     "md5": "f3dcbacb0453ce7a4808b6e97305dac6"
   },
-  "annotations": [],
+  "annotations": [
+    "generateClientSecret verified separately against API 2026-08-21 specification c5837e1bc8edcda1f04fa9122eab0f2f."
+  ],
   "endpoints": {
     "createCustomer": {
       "apiPath": "/api/v1/pa/customers/create",
@@ -112,6 +114,41 @@
           "apiKeySupported": true
         }
       ],
+      "x-resourceLevel": "account",
+      "x-oboSupported": true,
+      "sdkPagination": false
+    },
+    "generateClientSecret": {
+      "apiPath": "/api/v1/pa/customers/{id}/generate_client_secret",
+      "method": "get",
+      "sdkResponseStringPaths": ["/client_secret", "/expired_time"],
+      "sdkAllowReadRetry": false,
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "responses": {
+        "200": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerClientSecret"
+              }
+            }
+          }
+        },
+        "400": {},
+        "401": {},
+        "403": {},
+        "404": {},
+        "500": {}
+      },
       "x-resourceLevel": "account",
       "x-oboSupported": true,
       "sdkPagination": false
@@ -365,6 +402,18 @@
     }
   },
   "schemas": {
+    "CustomerClientSecret": {
+      "type": "object",
+      "properties": {
+        "client_secret": {
+          "type": "string"
+        },
+        "expired_time": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
     "Customer": {
       "type": "object",
       "properties": {
