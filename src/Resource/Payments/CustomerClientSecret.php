@@ -12,7 +12,7 @@ use WeakMap;
 /** Short-lived Payments Customer credential for an authorized browser handoff. */
 final class CustomerClientSecret implements JsonSerializable
 {
-    /** @var WeakMap<self,string>|null */
+    /** @var WeakMap<object,mixed>|null */
     private static ?WeakMap $secrets = null;
 
     public function __construct(
@@ -22,13 +22,16 @@ final class CustomerClientSecret implements JsonSerializable
     ) {
         // Debuggers that inspect private properties still cannot see this credential.
         self::$secrets ??= new WeakMap();
-        self::$secrets[$this] = $clientSecret;
+        self::$secrets->offsetSet($this, $clientSecret);
     }
 
     /** @return array{customer_id:string,client_secret:string,expired_time:string} */
     public function expose(): array
     {
-        $clientSecret = self::$secrets[$this] ?? throw new LogicException('Customer client secret is unavailable.');
+        $clientSecret = self::$secrets[$this] ?? null;
+        if (!is_string($clientSecret)) {
+            throw new LogicException('Customer client secret is unavailable.');
+        }
         return [
             'customer_id' => $this->customerId,
             'client_secret' => $clientSecret,
