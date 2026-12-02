@@ -306,16 +306,32 @@ final class WorkflowTest extends HttpTestCase
         }
         $ambiguous = new class ('private transport data') extends RuntimeException implements ClientExceptionInterface {
         };
-        $http = $this->scenario([[201, self::LOGIN], $ambiguous]);
+        $http = $this->scenario([
+            [201, self::LOGIN],
+            $ambiguous,
+            [400, '{"code":"duplicate_request"}'],
+            [200, '{"id":"method-A","request_id":"stable-disable","status":"DISABLED"}'],
+        ]);
+        $methods = $this->client($http, retryPolicy: new RetryPolicy(maxAttempts: 3))->payments()->paymentMethods();
+        $body = ['request_id' => 'stable-disable'];
         try {
-            $this->client($http, retryPolicy: new RetryPolicy(maxAttempts: 3))->payments()->refunds()->create([
-                'request_id' => 'stable-refund', 'payment_intent_id' => 'intent-A', 'amount' => '5.00',
-            ]);
-            self::fail('Expected ambiguous refund outcome.');
+            $methods->disable('method-A', $body);
+            self::fail('Expected ambiguous Method disable outcome.');
         } catch (TransportException $error) {
             self::assertCount(2, $http->requests);
-            self::assertStringContainsString('"request_id":"stable-refund"', (string) $http->requests[1]->getBody());
+            self::assertSame('{"request_id":"stable-disable"}', (string) $http->requests[1]->getBody());
             self::assertStringNotContainsString('private transport data', serialize($error));
         }
+        try {
+            $methods->disable('method-A', $body);
+            self::fail('Expected duplicate request rejection.');
+        } catch (ApiException $error) {
+            self::assertSame(400, $error->httpStatus());
+            self::assertSame('duplicate_request', $error->providerCode());
+            self::assertCount(3, $http->requests);
+            self::assertSame((string) $http->requests[1]->getBody(), (string) $http->requests[2]->getBody());
+        }
+        self::assertSame('DISABLED', $methods->retrieve('method-A')['status']);
+        self::assertCount(4, $http->requests);
     }
 }

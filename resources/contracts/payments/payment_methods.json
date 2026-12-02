@@ -6,7 +6,10 @@
     "path": "airwallex-openapi-2026-08-21.yaml",
     "md5": "f3dcbacb0453ce7a4808b6e97305dac6"
   },
-  "annotations": [],
+  "annotations": [
+    "paymentMethods_disable verified separately against API 2026-08-21 specification 15982dc8f5a7361a6e6bb5f9e5f6881a.",
+    "paymentMethods_disable request_id follows the SDK's shared 64-character Payments limit."
+  ],
   "endpoints": {
     "retrievePaymentMethod": {
       "apiPath": "/api/v1/pa/payment_methods/{id}",
@@ -152,6 +155,67 @@
       "x-resourceLevel": "account",
       "x-oboSupported": true,
       "sdkPagination": true
+    },
+    "paymentMethods_disable": {
+      "apiPath": "/api/v1/pa/payment_methods/{id}/disable",
+      "method": "post",
+      "requestBody": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "required": [
+                "request_id"
+              ],
+              "properties": {
+                "request_id": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "required": true
+      },
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "responses": {
+        "200": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PaymentMethod"
+              }
+            }
+          }
+        },
+        "201": {},
+        "400": {},
+        "401": {},
+        "403": {},
+        "404": {},
+        "500": {}
+      },
+      "x-scope": [
+        {
+          "scope": "payment_acceptance:write",
+          "group": "Payment Acceptance",
+          "resource_name": "Payment Acceptance",
+          "oauthSupported": true,
+          "apiKeySupported": true
+        }
+      ],
+      "x-resourceLevel": "account",
+      "x-oboSupported": true,
+      "sdkPagination": false
     }
   },
   "schemas": {

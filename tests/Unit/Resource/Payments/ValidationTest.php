@@ -190,6 +190,14 @@ final class ValidationTest extends HttpTestCase
 
         ])];
         yield 'empty-resource-id' => [static fn (Payments $p): array => $p->paymentMethods()->retrieve('')];
+        yield 'method-disable-missing-request-id' => [static fn (Payments $p): array => $p->paymentMethods()->disable(
+            'method',
+            [],
+        )];
+        yield 'method-disable-oversized-request-id' => [static fn (Payments $p): array => $p->paymentMethods()->disable(
+            'method',
+            ['request_id' => str_repeat('r', 65)],
+        )];
     }
 
     /** @param Closure(Payments): array<array-key, mixed> $operation */

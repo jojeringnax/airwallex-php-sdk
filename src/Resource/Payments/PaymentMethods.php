@@ -27,4 +27,13 @@ final class PaymentMethods extends Resource
     {
         return $this->call('listPaymentMethods', query: $query);
     }
+
+    /**
+     * @param array<string, mixed> $body
+     * @return array<array-key, mixed>
+     */
+    public function disable(#[SensitiveParameter] string $id, #[SensitiveParameter] array $body): array
+    {
+        return $this->call('paymentMethods_disable', ids: ['id' => $id], body: $body);
+    }
 }
