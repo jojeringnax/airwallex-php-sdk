@@ -1,0 +1,182 @@
+[
+  {
+    "id": "event_synthetic_dispute_accepted",
+    "name": "payment_dispute.accepted",
+    "version": "2026-08-21",
+    "created_at": "2026-12-02T10:00:00Z",
+    "account_id": "account_synthetic",
+    "data": {
+      "object": {
+        "id": "dispute_synthetic",
+        "payment_intent_id": "payment_intent_synthetic",
+        "payment_attempt_id": "payment_attempt_synthetic",
+        "amount": 19.90,
+        "currency": "EUR",
+        "stage": "CHARGEBACK",
+        "status": "ACCEPTED",
+        "created_at": "2026-12-01T10:00:00Z",
+        "updated_at": "2026-12-02T10:00:00Z"
+      }
+    }
+  },
+  {
+    "id": "event_synthetic_dispute_challenged",
+    "name": "payment_dispute.challenged",
+    "version": "2026-08-21",
+    "created_at": "2026-12-02T10:00:00Z",
+    "account_id": "account_synthetic",
+    "data": {
+      "object": {
+        "id": "dispute_synthetic",
+        "payment_intent_id": "payment_intent_synthetic",
+        "payment_attempt_id": "payment_attempt_synthetic",
+        "amount": 19.90,
+        "currency": "EUR",
+        "stage": "CHARGEBACK",
+        "status": "CHALLENGED",
+        "created_at": "2026-12-01T10:00:00Z",
+        "updated_at": "2026-12-02T10:00:00Z"
+      }
+    }
+  },
+  {
+    "id": "event_synthetic_dispute_expired",
+    "name": "payment_dispute.expired",
+    "version": "2026-08-21",
+    "created_at": "2026-12-02T10:00:00Z",
+    "account_id": "account_synthetic",
+    "data": {
+      "object": {
+        "id": "dispute_synthetic",
+        "payment_intent_id": "payment_intent_synthetic",
+        "payment_attempt_id": "payment_attempt_synthetic",
+        "amount": 19.90,
+        "currency": "EUR",
+        "stage": "RFI",
+        "status": "EXPIRED",
+        "created_at": "2026-12-01T10:00:00Z",
+        "updated_at": "2026-12-02T10:00:00Z"
+      }
+    }
+  },
+  {
+    "id": "event_synthetic_dispute_lost",
+    "name": "payment_dispute.lost",
+    "version": "2026-08-21",
+    "created_at": "2026-12-02T10:00:00Z",
+    "account_id": "account_synthetic",
+    "data": {
+      "object": {
+        "id": "dispute_synthetic",
+        "payment_intent_id": "payment_intent_synthetic",
+        "payment_attempt_id": "payment_attempt_synthetic",
+        "amount": 19.90,
+        "currency": "EUR",
+        "stage": "ARBITRATION",
+        "status": "LOST",
+        "created_at": "2026-12-01T10:00:00Z",
+        "updated_at": "2026-12-02T10:00:00Z"
+      }
+    }
+  },
+  {
+    "id": "event_synthetic_dispute_pending_closure",
+    "name": "payment_dispute.pending_closure",
+    "version": "2026-08-21",
+    "created_at": "2026-12-02T10:00:00Z",
+    "account_id": "account_synthetic",
+    "data": {
+      "object": {
+        "id": "dispute_synthetic",
+        "payment_intent_id": "payment_intent_synthetic",
+        "payment_attempt_id": "payment_attempt_synthetic",
+        "amount": 19.90,
+        "currency": "EUR",
+        "stage": "PRE_ARBITRATION",
+        "status": "PENDING_CLOSURE",
+        "created_at": "2026-12-01T10:00:00Z",
+        "updated_at": "2026-12-02T10:00:00Z"
+      }
+    }
+  },
+  {
+    "id": "event_synthetic_dispute_pending_decision",
+    "name": "payment_dispute.pending_decision",
+    "version": "2026-08-21",
+    "created_at": "2026-12-02T10:00:00Z",
+    "account_id": "account_synthetic",
+    "data": {
+      "object": {
+        "id": "dispute_synthetic",
+        "payment_intent_id": "payment_intent_synthetic",
+        "payment_attempt_id": "payment_attempt_synthetic",
+        "amount": 19.90,
+        "currency": "EUR",
+        "stage": "PRE_ARBITRATION",
+        "status": "PENDING_DECISION",
+        "created_at": "2026-12-01T10:00:00Z",
+        "updated_at": "2026-12-02T10:00:00Z"
+      }
+    }
+  },
+  {
+    "id": "event_synthetic_dispute_requires_response",
+    "name": "payment_dispute.requires_response",
+    "version": "2026-08-21",
+    "created_at": "2026-12-02T10:00:00Z",
+    "account_id": "account_synthetic",
+    "data": {
+      "object": {
+        "id": "dispute_synthetic",
+        "payment_intent_id": "payment_intent_synthetic",
+        "payment_attempt_id": "payment_attempt_synthetic",
+        "amount": 19.90,
+        "currency": "EUR",
+        "stage": "CHARGEBACK",
+        "status": "REQUIRES_RESPONSE",
+        "created_at": "2026-12-01T10:00:00Z",
+        "updated_at": "2026-12-02T10:00:00Z"
+      }
+    }
+  },
+  {
+    "id": "event_synthetic_dispute_reversed",
+    "name": "payment_dispute.reversed",
+    "version": "2026-08-21",
+    "created_at": "2026-12-02T10:00:00Z",
+    "account_id": "account_synthetic",
+    "data": {
+      "object": {
+        "id": "dispute_synthetic",
+        "payment_intent_id": "payment_intent_synthetic",
+        "payment_attempt_id": "payment_attempt_synthetic",
+        "amount": 19.90,
+        "currency": "EUR",
+        "stage": "CHARGEBACK",
+        "status": "REVERSED",
+        "created_at": "2026-12-01T10:00:00Z",
+        "updated_at": "2026-12-02T10:00:00Z"
+      }
+    }
+  },
+  {
+    "id": "event_synthetic_dispute_won",
+    "name": "payment_dispute.won",
+    "version": "2026-08-21",
+    "created_at": "2026-12-02T10:00:00Z",
+    "account_id": "account_synthetic",
+    "data": {
+      "object": {
+        "id": "dispute_synthetic",
+        "payment_intent_id": "payment_intent_synthetic",
+        "payment_attempt_id": "payment_attempt_synthetic",
+        "amount": 19.90,
+        "currency": "EUR",
+        "stage": "CHARGEBACK",
+        "status": "WON",
+        "created_at": "2026-12-01T10:00:00Z",
+        "updated_at": "2026-12-02T10:00:00Z"
+      }
+    }
+  }
+]

@@ -112,6 +112,29 @@
       ]
     },
     {
+      "file": "payment_dispute.json",
+      "resource_reference": "https://www.airwallex.com/docs/api/2026-08-21/payments/payment_disputes/retrieve",
+      "retrieve_path": "/api/v1/pa/payment_disputes/{id}",
+      "schema": "#/components/schemas/PaymentDispute",
+      "reviewed_at": "2026-12-02",
+      "specification": {
+        "version": "2026-08-21",
+        "path": "airwallex-openapi-2026-08-21.yaml",
+        "md5": "15982dc8f5a7361a6e6bb5f9e5f6881a"
+      },
+      "event_names": [
+        "payment_dispute.accepted",
+        "payment_dispute.challenged",
+        "payment_dispute.expired",
+        "payment_dispute.lost",
+        "payment_dispute.pending_closure",
+        "payment_dispute.pending_decision",
+        "payment_dispute.requires_response",
+        "payment_dispute.reversed",
+        "payment_dispute.won"
+      ]
+    },
+    {
       "file": "refund.json",
       "resource_reference": "https://www.airwallex.com/docs/api/payments/refunds/retrieve",
       "retrieve_path": "/api/v1/pa/refunds/{id}",

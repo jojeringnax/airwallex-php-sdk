@@ -1,6 +1,6 @@
 # Webhook fixture provenance
 
-Read the [webhook catalogue](../../../webhook-contracts.md) for event interpretation, ownership and evidence gaps. These files are sanitized **synthetic documentation fixtures**, authored on 2026-11-08 against API `2026-08-21`; none was captured from an account or signed delivery.
+Read the [webhook catalogue](../../../webhook-contracts.md) for event interpretation, ownership and evidence gaps. These files are sanitized **synthetic documentation fixtures** for API `2026-08-21`. They contain constructed envelopes and resource fields.
 
 [manifest.json](manifest.json) maps each event fixture group to its official Retrieve reference, API path and response schema, and records the provider specification version/MD5. Each group is a JSON array of complete illustrative event envelopes. Cases are independent observations, not a delivery timeline. [payment-source-retrieve.json](payment-source-retrieve.json) is a resource response, not an event.
 
@@ -14,6 +14,8 @@ Read the [webhook catalogue](../../../webhook-contracts.md) for event interpreta
 - No fixture proves a transition's previous state, exhaustive optional fields, a successful Retrieve request, a signature, delivery ordering or entitlement. The source schema has no status or verified webhook names.
 
 The standalone Payments extension adds 28 Intent, Attempt and Refund envelopes, bringing the catalogue to 56 fixtures. Its event names and resource shapes were checked against the same selected specification. Payment Intent `order.products[].quantity` illustrates a known integer position; amounts retain exact JSON number text, including `19.90`. No payment instrument numbers, client secrets, provider transaction data or real shopper details are included. Failure-event status snapshots are illustrative and establish no event-to-state guarantee or delivery timeline. These fixtures remain synthetic, including their invented account and resource mappings.
+
+The dispute extension uses the versioned Payment Dispute Retrieve schema and event names reviewed on 2026-12-02. Its fixtures illustrate one documented stage for each status and include synthetic original Intent and Attempt references. Provider-signed delivery of these envelopes remains unverified. [Payment Disputes API](https://www.airwallex.com/docs/api/2026-08-21/payments/payment_disputes/retrieve)
 
 ## Re-verification and sandbox replacement
 
