@@ -14,7 +14,7 @@ final class WebhookTest extends TestCase
     public static function selectedEvents(): iterable
     {
         $directory = dirname(__DIR__, 4) . '/docs/fixtures/webhooks/2026-08-21';
-        foreach (['payment_intent', 'payment_attempt', 'refund'] as $family) {
+        foreach (['payment_intent', 'payment_attempt', 'refund', 'payment_dispute'] as $family) {
             $file = file_get_contents($directory . '/' . $family . '.json');
             self::assertIsString($file);
             $fixtures = json_decode($file, true, flags: JSON_THROW_ON_ERROR);

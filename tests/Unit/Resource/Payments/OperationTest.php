@@ -55,6 +55,9 @@ final class OperationTest extends HttpTestCase
         yield 'method-list' => [static fn (Payments $p): array => $p->paymentMethods()->list(),
              'GET',
              '/pa/payment_methods'];
+        yield 'method-disable' => [static fn (Payments $p): array => $p->paymentMethods()->disable('resource/id', [
+            'request_id' => str_repeat('r', 64),
+        ]), 'POST', '/pa/payment_methods/resource%2Fid/disable'];
         yield 'intent-create' => [static fn (Payments $p): array => $p->paymentIntents()->create([
             'request_id' => 'intent-create', 'amount' => '19.90', 'currency' => 'EUR', 'merchant_order_id' => 'order',
         ]), 'POST', '/pa/payment_intents/create'];
