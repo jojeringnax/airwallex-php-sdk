@@ -1,0 +1,41 @@
+{
+  "version": "2026-08-21",
+  "source": "https://www.airwallex.com/docs/payments/payment-methods/global/apple-pay/native-api",
+  "annotations": [
+    "Derived from Airwallex product guides. The express flow omits payment_intent_id; the intent-first Native API flow sends it.",
+    "Express guide: https://github.com/airwallex/airwallex-payment-demo/blob/87e31ac77e7ce7884f7a653cbf8341d03ca518c6/docs/applepaybuttonExpressCheckout.md",
+    "The SDK uses its configured API environment and 64-character Payments request ID limit."
+  ],
+  "endpoints": {
+    "startPaymentSession": {
+      "apiPath": "/api/v1/pa/payment_session/start",
+      "method": "post",
+      "sdkBrowserJsonResponse": true,
+      "requestBody": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "required": ["validation_url", "initiative_context", "request_id"],
+              "properties": {
+                "validation_url": {"type": "string", "minLength": 1},
+                "initiative_context": {"type": "string", "minLength": 1},
+                "request_id": {"type": "string", "minLength": 1, "maxLength": 64},
+                "payment_intent_id": {"type": "string", "minLength": 1}
+              }
+            }
+          }
+        }
+      },
+      "responses": {
+        "200": {
+          "content": {
+            "application/json": {"schema": {"type": "object"}}
+          }
+        }
+      }
+    }
+  },
+  "schemas": {}
+}

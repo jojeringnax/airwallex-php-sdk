@@ -198,6 +198,30 @@ final class ValidationTest extends HttpTestCase
             'method',
             ['request_id' => str_repeat('r', 65)],
         )];
+        $session = [
+            'request_id' => 'merchant-session',
+            'validation_url' => 'https://apple-pay-gateway.apple.com/paymentservices/startSession',
+            'initiative_context' => 'checkout.example.test',
+        ];
+        foreach (array_keys($session) as $required) {
+            $incomplete = $session;
+            unset($incomplete[$required]);
+            yield 'merchant-session-missing-' . $required =>
+                [static fn (Payments $p): array => $p->paymentSessions()->start($incomplete)];
+        }
+        $invalidSessionFields = [
+            'non-https-url' => ['validation_url' => 'http://apple-pay-gateway.apple.com/paymentservices/startSession'],
+            'embedded-credentials' => ['validation_url' => 'https://user@example.test/startSession'],
+            'domain-with-scheme' => ['initiative_context' => 'https://checkout.example.test'],
+            'domain-with-port' => ['initiative_context' => 'checkout.example.test:443'],
+            'domain-with-path' => ['initiative_context' => 'checkout.example.test/cart'],
+            'invalid-intent' => ['payment_intent_id' => ''],
+            'oversized-id' => ['request_id' => str_repeat('r', 65)],
+        ];
+        foreach ($invalidSessionFields as $case => $override) {
+            yield 'merchant-session-' . $case =>
+                [static fn (Payments $p): array => $p->paymentSessions()->start([...$session, ...$override])];
+        }
     }
 
     /** @param Closure(Payments): array<array-key, mixed> $operation */

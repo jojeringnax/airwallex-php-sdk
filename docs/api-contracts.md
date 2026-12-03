@@ -60,6 +60,7 @@ Permission labels come from the [API-key scope catalogue](https://www.airwallex.
 | Payment Consents | Create, retrieve/list, verify/continue verification, update, disable | [API](https://www.airwallex.com/docs/api/payments/payment_consents) | [Payments data model](https://www.airwallex.com/docs/payments/about-airwallex-payments/payments-data-model) |
 | Payment Methods | Retrieve, list and disable saved instruments | [API](https://www.airwallex.com/docs/api/payments/payment_methods) | [Payments data model](https://www.airwallex.com/docs/payments/about-airwallex-payments/payments-data-model) |
 | Payment Intents | Create, retrieve/list, confirm/continue confirmation, capture, cancel | [API](https://www.airwallex.com/docs/api/payments/payment_intents) | [PaymentIntents](https://www.airwallex.com/docs/payments/get-started/using-payments-intent-api) |
+| Apple Pay merchant sessions | Start session for an authorized merchant domain | [Session contract](payments-contracts.md#apple-pay-merchant-sessions) | [Apple Pay Native API](https://www.airwallex.com/docs/payments/payment-methods/global/apple-pay/native-api) |
 | Payment Attempts | Retrieve/list payment status details | [API](https://www.airwallex.com/docs/api/payments/payment_attempts) | [Payments data model](https://www.airwallex.com/docs/payments/about-airwallex-payments/payments-data-model) |
 | Refunds | Create, retrieve/list | [API](https://www.airwallex.com/docs/api/payments/refunds) | [Refunds](https://www.airwallex.com/docs/payments/payment-operations/manage-payments/refunds) |
 

@@ -27,6 +27,7 @@ final readonly class Operation
         public array $emptyResponseStatuses = [],
         public array $responseStringPaths = [],
         public bool $allowReadRetry = true,
+        public bool $browserJsonResponse = false,
     ) {
     }
 }

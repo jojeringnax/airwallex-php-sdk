@@ -100,6 +100,7 @@ final readonly class ApiTransport
                     preserveObjects: $this->preserveResponseObjects,
                     emptyResponseStatuses: $operation->emptyResponseStatuses,
                     stringPaths: $operation->responseStringPaths,
+                    browserJson: $operation->browserJsonResponse,
                 );
             } catch (ApiException $error) {
                 if ($error->httpStatus() === 401) {

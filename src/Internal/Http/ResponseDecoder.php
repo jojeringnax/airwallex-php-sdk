@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace Jojeringnax\Airwallex\Internal\Http;
 
+use JsonException;
 use Jojeringnax\Airwallex\Exception\ApiException;
 use Jojeringnax\Airwallex\Exception\ProtocolException;
 use Jojeringnax\Airwallex\Internal\Json\JsonCodec;
 use Psr\Http\Message\ResponseInterface;
 use SensitiveParameter;
+use stdClass;
 
 /** @internal */
 final readonly class ResponseDecoder
@@ -33,6 +35,7 @@ final readonly class ResponseDecoder
         bool $preserveObjects = false,
         array $emptyResponseStatuses = [],
         array $stringPaths = [],
+        bool $browserJson = false,
     ): array {
         $status = $response->getStatusCode();
         try {
@@ -66,6 +69,18 @@ final readonly class ResponseDecoder
         }
         if ($raw === '' && in_array($status, $emptyResponseStatuses, true)) {
             return [];
+        }
+        if ($browserJson) {
+            // Apple Pay's signed session travels back to JavaScript with its JSON types intact.
+            try {
+                $decoded = json_decode($raw, depth: 128, flags: JSON_THROW_ON_ERROR);
+            } catch (JsonException) {
+                throw new ProtocolException('Airwallex returned malformed JSON.');
+            }
+            if (!$decoded instanceof stdClass) {
+                throw new ProtocolException('Expected a JSON object response.');
+            }
+            return get_object_vars($decoded);
         }
         return $this->codec->decodeObject($raw, $decimalPaths, $integerPaths, $preserveObjects, $stringPaths);
     }

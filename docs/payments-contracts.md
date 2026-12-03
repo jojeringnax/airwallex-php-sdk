@@ -4,7 +4,7 @@ The PHP resource methods below implement the accepted [Payments inventory](api-c
 
 ## Operations and authorization
 
-All paths below follow `/api/v1/pa`. The selected endpoint metadata reports `x-resourceLevel=account` and `x-oboSupported=true`. The documented scoped-key grants are `payment_acceptance:read` for resource reads and `payment_acceptance:write` for mutations. Customer client-secret generation has separate metadata described below. Authenticate using account-authorized API-key credentials and optional login account selection, or independently eligible platform delegation. See [account ownership](connected-account-contracts.md#credential-and-request-contexts) and [client configuration](client-configuration.md).
+All paths below follow `/api/v1/pa`. The selected endpoint metadata reports `x-resourceLevel=account` and `x-oboSupported=true`. The documented scoped-key grants are `payment_acceptance:read` for resource reads and `payment_acceptance:write` for mutations. See [instruments](#instruments-confirmation-and-continuation) and [Apple Pay merchant sessions](#apple-pay-merchant-sessions) for their endpoint-specific authorization evidence. Authenticate using account-authorized API-key credentials and optional login account selection, or independently eligible platform delegation. See [account ownership](connected-account-contracts.md#credential-and-request-contexts) and [client configuration](client-configuration.md).
 
 | Resource accessor | Public operations | Path details and required input |
 | --- | --- | --- |
@@ -12,6 +12,7 @@ All paths below follow `/api/v1/pa`. The selected endpoint metadata reports `x-r
 | `paymentConsents()` | create, retrieve, list, update, verify, continueVerification, disable | `payment_consents` with `/create`, `/{id}`, `/{id}/update`, `/{id}/verify`, `/{id}/verify_continue`, `/{id}/disable`; create requires `customer_id`, `next_triggered_by`, `request_id`; every other mutation requires `request_id` |
 | `paymentMethods()` | retrieve, list, disable | `payment_methods/{id}`, `payment_methods`, `payment_methods/{id}/disable`; disable requires `request_id` |
 | `paymentIntents()` | create, retrieve, list, confirm, continueConfirmation, capture, cancel | `payment_intents` with `/create`, `/{id}`, `/{id}/confirm`, `/{id}/confirm_continue`, `/{id}/capture`, `/{id}/cancel`; create requires `amount`, `currency`, `merchant_order_id`, `request_id`; every action requires `request_id` |
+| `paymentSessions()` | start | `payment_session/start`; requires `validation_url`, `initiative_context` and `request_id` |
 | `paymentAttempts()` | retrieve, list | `payment_attempts/{id}` and `payment_attempts` |
 | `refunds()` | create, retrieve, list | `refunds/create`, `refunds/{id}` and `refunds`; create requires `request_id` and an Intent or Attempt reference |
 
@@ -52,6 +53,24 @@ Card and wallet verification can require an authorized browser action. ACH verif
 `continueVerification()` accepts the selected `verify_micro_deposits` and `retry_micro_debit` forms. Micro-deposit amounts retain their exact decimal strings; a debit retry does not invent an amounts field. `continueConfirmation()` supports its independently documented micro-deposit or encrypted PIN continuation forms. Browser redirect/3DS actions remain browser integration work, rather than an invented server continuation payload. Return URLs may be application scheme URIs where the operation allows them; no universal HTTPS-only return-URL restriction is introduced.
 
 Manual capture requires explicit provider settings and a capturable authorization. Card `pre_auth` also requires `auto_capture=false`; card brand, method and authorization expiry restrictions remain provider enforced. Cancellation applies to the documented cancellable Intent states, and returning `PENDING`, a next action or a successful authorization does not prove capture or settlement. Attempt reads expose the provider's more detailed progress. Unknown status or next-action strings are preserved for consumer review.
+
+## Apple Pay merchant sessions
+
+Start a session server-side when the express Apple Pay element raises `validateMerchant`. Accept the event's validation URL only for an allowlisted Apple validation host, and take the verified checkout hostname from application configuration. Authorize the checkout in the effective Payments account before handing the result back to its browser. [Apple server setup](https://developer.apple.com/documentation/applepayontheweb/setting-up-your-server)
+
+```php
+$merchantSession = $client->payments()->paymentSessions()->start([
+    'validation_url' => $applePayValidationUrl,
+    'initiative_context' => $registeredCheckoutHostname,
+    'request_id' => $requestId,
+]);
+```
+
+Send the session as a JSON object to the browser and pass it to `element.completeValidation()`. The response uses Apple's field names and normal JSON types for browser handoff. In the express flow Airwallex shows the session call before Intent creation. The Native API flow sends an existing `payment_intent_id`. Pass that field only for the intent-first flow. [Airwallex express checkout guide](https://github.com/airwallex/airwallex-payment-demo/blob/87e31ac77e7ce7884f7a653cbf8341d03ca518c6/docs/applepaybuttonExpressCheckout.md) · [Native API guide](https://www.airwallex.com/docs/payments/payment-methods/global/apple-pay/native-api)
+
+The SDK calls its configured Airwallex API host with API version `2026-08-21`. Sandbox uses the documented `api.sandbox.airwallex.com` endpoint. The express demo uses `api-demo.airwallex.com`. The Native API guide documents `x-on-behalf-of` for eligible connected accounts that register their own domains. The product guides describe bearer authorization and give no scoped-key grant for this operation. [Sandbox environment](https://www.airwallex.com/docs/developer-tools/sandbox-environment/sandbox-environment-overview) · [Native API guide](https://www.airwallex.com/docs/payments/payment-methods/global/apple-pay/native-api)
+
+The application owns domain registration and browser integration. Airwallex documents `validation_error` for an unregistered domain. Deterministic tests exercise the SDK request and response for both call shapes and the documented error. The registered-domain session and unregistered-domain rejection still need account-specific Sandbox qualification. [Airwallex test scenarios](https://www.airwallex.com/docs/payments/test-and-go-live/integration-checklist) · [SDK #177](https://github.com/jojeringnax/airwallex-php-sdk/issues/177)
 
 ## Refunds, errors and replay
 

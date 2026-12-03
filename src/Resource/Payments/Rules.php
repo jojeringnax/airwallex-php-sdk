@@ -31,6 +31,9 @@ final class Rules
         ) {
             Validator::fail();
         }
+        if ($operation === 'startPaymentSession') {
+            self::merchantSession($body);
+        }
         if (array_key_exists('funds_split_data', $body)) {
             Validator::fail();
         }
@@ -91,6 +94,22 @@ final class Rules
             self::agreement($body);
         }
         self::verificationAmounts($body);
+    }
+
+    /** @param array<string, mixed> $body */
+    private static function merchantSession(#[SensitiveParameter] array $body): void
+    {
+        $url = $body['validation_url'] ?? null;
+        $domain = $body['initiative_context'] ?? null;
+        if (
+            !is_string($url) || filter_var($url, FILTER_VALIDATE_URL) === false
+            || strncasecmp($url, 'https://', 8) !== 0 || parse_url($url, PHP_URL_USER) !== null
+            || parse_url($url, PHP_URL_FRAGMENT) !== null
+            || !is_string($domain) || filter_var($domain, FILTER_VALIDATE_DOMAIN, FILTER_FLAG_HOSTNAME) === false
+            || !str_contains($domain, '.') || filter_var($domain, FILTER_VALIDATE_IP) !== false
+        ) {
+            Validator::fail();
+        }
     }
 
     /** @param array<array-key, mixed> $agreement */

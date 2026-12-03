@@ -8,6 +8,8 @@ No amount passes through floating-point conversion. Responses retain the origina
 
 ## Object shape and proof limits
 
+The [Apple Pay merchant session](payments-contracts.md#apple-pay-merchant-sessions) uses native JSON types for all successful sessions. Its root remains an array and nested objects are `stdClass`. Numeric fields use PHP's JSON number representation so the application can send the session to the browser.
+
 The opt-in interface for [#156](https://github.com/jojeringnax/airwallex-php-sdk/issues/156) preserves nested objects as `stdClass`. The default remains compatible with the released array representation: PHP coerces canonical integer property names to array keys, so default decoding cannot distinguish `{"0":"zero"}` from `["zero"]`. Use object mode when that distinction contributes to read evidence.
 
 | Surface | Selection and result |
