@@ -146,6 +146,7 @@ final class Endpoint
             emptyResponseStatuses: $emptyResponseStatuses,
             responseStringPaths: $responseStringPaths,
             allowReadRetry: ($this->endpoint['sdkAllowReadRetry'] ?? true) === true,
+            browserJsonResponse: ($this->endpoint['sdkBrowserJsonResponse'] ?? false) === true,
         );
     }
 

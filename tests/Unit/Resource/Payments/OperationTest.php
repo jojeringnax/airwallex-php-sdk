@@ -5,12 +5,84 @@ declare(strict_types=1);
 namespace Jojeringnax\Airwallex\Tests\Unit\Resource\Payments;
 
 use Closure;
+use Jojeringnax\Airwallex\Exception\ApiException;
 use Jojeringnax\Airwallex\Resource\Payments;
+use Jojeringnax\Airwallex\RetryPolicy;
 use Jojeringnax\Airwallex\Tests\Support\HttpTestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 final class OperationTest extends HttpTestCase
 {
+    /** @return iterable<string, array{array<string, string>}> */
+    public static function merchantSessionModes(): iterable
+    {
+        yield 'express before Intent creation' => [[]];
+        yield 'native checkout with an existing Intent' => [['payment_intent_id' => 'int_test']];
+    }
+
+    /** @param array<string, string> $intent */
+    #[DataProvider('merchantSessionModes')]
+    public function testMerchantSessionReturnsApplePayload(array $intent): void
+    {
+        $session = [
+            'epochTimestamp' => 1645778549965,
+            'expiresAt' => 1645782149965,
+            'merchantSessionIdentifier' => 'synthetic-session',
+            'nonce' => '0012300',
+            'domainName' => 'checkout.example.test',
+            'signature' => 'synthetic-signature',
+            'retries' => 0,
+            'extra' => ['ratio' => 1.25, 'items' => [], 'options' => (object) []],
+        ];
+        $http = $this->scenario([
+            [201, '{"token":"synthetic-token","expires_at":"2030-01-01T00:00:00Z"}'],
+            [200, json_encode($session, JSON_THROW_ON_ERROR)],
+        ]);
+        $body = [
+            'request_id' => 'express-merchant-session',
+            'validation_url' => 'https://apple-pay-gateway.apple.com/paymentservices/startSession',
+            'initiative_context' => 'checkout.example.test',
+            ...$intent,
+        ];
+
+        $result = $this->client($http)->forConnectedAccount('acct_A')->payments()->paymentSessions()->start($body);
+
+        self::assertSame(json_encode($session, JSON_THROW_ON_ERROR), json_encode($result, JSON_THROW_ON_ERROR));
+        self::assertCount(2, $http->requests);
+        $request = $http->requests[1];
+        self::assertSame('POST', $request->getMethod());
+        self::assertSame(
+            'https://api.sandbox.airwallex.com/api/v1/pa/payment_session/start',
+            (string) $request->getUri(),
+        );
+        self::assertSame('Bearer synthetic-token', $request->getHeaderLine('Authorization'));
+        self::assertSame('acct_A', $request->getHeaderLine('x-on-behalf-of'));
+        self::assertSame('2026-08-21', $request->getHeaderLine('x-api-version'));
+        self::assertSame($body, json_decode((string) $request->getBody(), true, 512, JSON_THROW_ON_ERROR));
+    }
+
+    public function testUnregisteredMerchantDomainPreservesProviderError(): void
+    {
+        $http = $this->scenario([
+            [201, '{"token":"synthetic-token","expires_at":"2030-01-01T00:00:00Z"}'],
+            [400, '{"code":"validation_error","message":"Domain not registered"}'],
+        ]);
+        $payments = $this->client($http, retryPolicy: new RetryPolicy(maxAttempts: 3))->payments();
+
+        try {
+            $payments->paymentSessions()->start([
+                'request_id' => 'express-merchant-session',
+                'validation_url' => 'https://apple-pay-gateway.apple.com/paymentservices/startSession',
+                'initiative_context' => 'unregistered.example.test',
+            ]);
+            self::fail('Expected Airwallex to refuse an unregistered domain.');
+        } catch (ApiException $error) {
+            self::assertSame(400, $error->httpStatus());
+            self::assertSame('validation_error', $error->providerCode());
+            self::assertCount(2, $http->requests);
+        }
+    }
+
     /** @return iterable<string, array{Closure(Payments): array<array-key, mixed>, string, string}> */
     public static function operations(): iterable
     {
