@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace Jojeringnax\Airwallex\Tests\Unit\Internal\Http;
 
+use GuzzleHttp\Client as HttpClient;
+use GuzzleHttp\Handler\MockHandler;
+use GuzzleHttp\Psr7\HttpFactory;
+use GuzzleHttp\Psr7\Response;
 use Jojeringnax\Airwallex\Client;
 use Jojeringnax\Airwallex\Credentials;
 use Jojeringnax\Airwallex\Environment;
@@ -147,30 +151,74 @@ final class ClientCoreTest extends HttpTestCase
         self::assertSame('', (string) $http->requests[2]->getBody());
     }
 
-    public function testTokenReuseAndReturnedExpiration(): void
+    #[DataProvider('tokenLifetimes')]
+    public function testMemoryAndSharedCacheStopReusingTokenAtRefreshCutoff(int $lifetime, int $reuseSeconds): void
     {
         $now = 100;
-        $http = $this->scenario([[201,
-             '{"token":"first","expires_at":"1970-01-01T00:01:41Z"}'],
-             [200,
-             '{}'],
-             [200,
-             '{}'],
-             [201,
-             self::LOGIN],
-             [200,
-             '{}']]);
-        $client = $this->client($http, clock: static function () use (&$now): int {
+        $expiresAt = gmdate(DATE_ATOM, $now + $lifetime);
+        $http = $this->scenario([
+            [201, '{"token":"first","expires_at":"' . $expiresAt . '"}'],
+            [200, '{}'],
+            [200, '{}'],
+            [200, '{}'],
+            [201, self::LOGIN],
+            [200, '{}'],
+        ]);
+        $clock = static function () use (&$now): int {
             return $now;
+        };
+        $cached = null;
+        $ttls = [];
+        $cache = $this->createStub(CacheInterface::class);
+        $cache->method('get')->willReturnCallback(static function () use (&$cached): mixed {
+            return $cached;
         });
+        $cache->method('set')->willReturnCallback(static function (
+            string $key,
+            mixed $value,
+            mixed $ttl,
+        ) use (
+            &$cached,
+            &$ttls,
+        ): bool {
+            $cached = $value;
+            $ttls[] = $ttl;
+            return true;
+        });
+        $client = $this->client($http, clock: $clock, cache: $cache);
         $this->send($client);
+        self::assertSame([$reuseSeconds], $ttls);
+        $now += $reuseSeconds - 1;
         $this->send($client);
-        $now = 101;
+        $this->send($this->client($http, clock: $clock, cache: $cache));
+        $now++;
         $this->send($client);
-        self::assertCount(5, $http->requests);
+        self::assertCount(6, $http->requests);
         self::assertSame('Bearer first', $http->requests[1]->getHeaderLine('Authorization'));
         self::assertSame('Bearer first', $http->requests[2]->getHeaderLine('Authorization'));
-        self::assertSame('Bearer test-token-only', $http->requests[4]->getHeaderLine('Authorization'));
+        self::assertSame('Bearer first', $http->requests[3]->getHeaderLine('Authorization'));
+        self::assertStringEndsWith('/authentication/login', (string) $http->requests[4]->getUri());
+        self::assertSame('Bearer test-token-only', $http->requests[5]->getHeaderLine('Authorization'));
+    }
+
+    /** @return iterable<string, array{int, int}> */
+    public static function tokenLifetimes(): iterable
+    {
+        yield 'normal' => [1800, 1740];
+        yield 'short' => [10, 5];
+        yield 'minimum whole second' => [1, 1];
+    }
+
+    public function testLegacyCachedTokenUsesRefreshMarginWithoutChangingItsCacheKey(): void
+    {
+        $cache = $this->createStub(CacheInterface::class);
+        $cache->method('get')->willReturn(['token' => 'nearly-expired', 'expires_at' => '1970-01-01T00:02:40Z']);
+        $cache->method('set')->willReturn(true);
+        $http = $this->scenario([[201, self::LOGIN], [200, '{}']]);
+        $this->send($this->client($http, cache: $cache));
+        self::assertCount(2, $http->requests);
+        self::assertStringEndsWith('/authentication/login', (string) $http->requests[0]->getUri());
+        self::assertSame('Bearer test-token-only', $http->requests[1]->getHeaderLine('Authorization'));
     }
 
     #[DataProvider('mutationFailures')]
@@ -682,6 +730,98 @@ final class ClientCoreTest extends HttpTestCase
             credentials: new Credentials('test_client_id', 'rotated_key'),
         ));
         self::assertCount(4, array_unique($keys));
+    }
+
+    #[DataProvider('cacheExpiryOnUnauthorized')]
+    public function testExpiredCacheEntryPreservesReadRetryPolicy(int $maxAttempts, bool $expiresDuringDelete): void
+    {
+        $now = 100;
+        $expiresAt = 161;
+        $entry = ['token' => 'expiring-token', 'expires_at' => gmdate(DATE_ATOM, $expiresAt)];
+        $cache = $this->createMock(CacheInterface::class);
+        $cache->method('get')->willReturnCallback(static function () use (&$entry): mixed {
+            return $entry;
+        });
+        $cache->expects($expiresDuringDelete ? self::once() : self::never())
+            ->method('delete')->willReturnCallback(static function () use (&$entry): bool {
+                $entry = null;
+                return false;
+            });
+        $cache->method('set')->willReturn(true);
+        $http = new MockHandler([
+            static function (RequestInterface $request) use (
+                &$now,
+                &$entry,
+                $expiresAt,
+                $expiresDuringDelete,
+            ): Response {
+                self::assertSame('Bearer expiring-token', $request->getHeaderLine('Authorization'));
+                $now = $expiresAt;
+                if (!$expiresDuringDelete) {
+                    $entry = null;
+                }
+                return new Response(401, [], '{"code":"unauthorized"}');
+            },
+            static function (RequestInterface $request): Response {
+                self::assertStringEndsWith('/authentication/login', (string) $request->getUri());
+                return new Response(201, [], self::LOGIN);
+            },
+            static function (RequestInterface $request): Response {
+                self::assertSame('Bearer test-token-only', $request->getHeaderLine('Authorization'));
+                return new Response(200, [], '{"id":"int_test"}');
+            },
+        ]);
+        $factory = new HttpFactory();
+        $client = new Client(
+            environment: Environment::Sandbox,
+            credentials: new Credentials('test_client_id', 'test_api_key'),
+            httpClient: new HttpClient(['handler' => $http]),
+            requestFactory: $factory,
+            streamFactory: $factory,
+            tokenCache: $cache,
+            clock: static function () use (&$now): int {
+                return $now;
+            },
+            retryPolicy: new RetryPolicy(maxAttempts: $maxAttempts),
+        );
+        if ($maxAttempts === 1) {
+            try {
+                $client->payments()->paymentIntents()->retrieve('int_test');
+                self::fail('Expected the original unauthorized response.');
+            } catch (ApiException $error) {
+                self::assertSame(401, $error->httpStatus());
+            }
+            self::assertCount(2, $http);
+        }
+        self::assertSame('int_test', $client->payments()->paymentIntents()->retrieve('int_test')['id']);
+        self::assertCount(0, $http);
+    }
+
+    /** @return iterable<string, array{int, bool}> */
+    public static function cacheExpiryOnUnauthorized(): iterable
+    {
+        yield 'default policy' => [1, false];
+        yield 'opted-in read retry' => [2, false];
+        yield 'cache evicted between comparison and deletion' => [2, true];
+    }
+
+    public function testReadRetryUsesReplacementTokenAlreadyInSharedCache(): void
+    {
+        $cache = $this->createMock(CacheInterface::class);
+        $replacement = ['token' => 'replacement-token', 'expires_at' => '2030-01-01T00:00:00Z'];
+        $cache->method('get')->willReturnOnConsecutiveCalls(
+            ['token' => 'rejected-cached-token', 'expires_at' => '2030-01-01T00:00:00Z'],
+            $replacement,
+            $replacement,
+        );
+        $cache->expects(self::never())->method('delete');
+        $cache->expects(self::never())->method('set');
+        $http = $this->scenario([[401, '{}'], [200, '{"ok":true}']]);
+        $client = $this->client($http, cache: $cache, retryPolicy: new RetryPolicy(maxAttempts: 2));
+        self::assertSame(['ok' => true], $this->send($client));
+        self::assertCount(2, $http->requests);
+        self::assertSame('Bearer rejected-cached-token', $http->requests[0]->getHeaderLine('Authorization'));
+        self::assertSame('Bearer replacement-token', $http->requests[1]->getHeaderLine('Authorization'));
     }
 
     public function testFailedCacheDeletionAbortsWithoutReloadingRejectedToken(): void

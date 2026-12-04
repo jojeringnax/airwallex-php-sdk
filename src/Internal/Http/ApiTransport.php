@@ -104,7 +104,7 @@ final readonly class ApiTransport
                 );
             } catch (ApiException $error) {
                 if ($error->httpStatus() === 401) {
-                    $this->tokens->invalidate();
+                    $this->tokens->invalidate($token);
                     if ($retryable && !$authRefreshed && $attempt < $this->retryPolicy->maxAttempts) {
                         $authRefreshed = true;
                         continue;

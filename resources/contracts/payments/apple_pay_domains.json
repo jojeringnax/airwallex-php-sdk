@@ -1,0 +1,181 @@
+{
+  "version": "2026-08-21",
+  "source": "https://www.airwallex.com/docs/api/2026-08-21/payments/config",
+  "specification": {
+    "version": "2026-08-21",
+    "path": "airwallex-openapi-2026-08-21.yaml",
+    "md5": "2fc4daf692253bb9d7f6442ca1e10bdf"
+  },
+  "annotations": [
+    "Add and remove require one or more domains. The SDK encodes the product guide’s 99-domain per-request maximum for Add and leaves the total registered-domain limit to Airwallex.",
+    "The Remove reason is optional. Its description defines the 500-character maximum.",
+    "Add and Remove also advertise 201 without a response schema. Allow an empty body on 201 and preserve the documented full items envelope on 200."
+  ],
+  "endpoints": {
+    "listApplepayRegisteredDomains": {
+      "apiPath": "/api/v1/pa/config/applepay/registered_domains",
+      "method": "get",
+      "responses": {
+        "200": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplePayRegisteredDomains"
+              }
+            }
+          }
+        },
+        "400": {},
+        "401": {},
+        "403": {},
+        "404": {},
+        "500": {}
+      },
+      "x-resourceLevel": "account",
+      "x-oboSupported": true,
+      "x-scope": [
+        {
+          "scope": "payment_acceptance:read",
+          "group": "Payment Acceptance",
+          "resource_name": "Payment Acceptance",
+          "oauthSupported": true,
+          "apiKeySupported": true
+        }
+      ]
+    },
+    "applepayRegisteredDomainsAddItems": {
+      "apiPath": "/api/v1/pa/config/applepay/registered_domains/add_items",
+      "method": "post",
+      "requestBody": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "required": [
+                "items"
+              ],
+              "properties": {
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "minItems": 1,
+                  "maxItems": 99
+                }
+              }
+            }
+          }
+        },
+        "required": true
+      },
+      "responses": {
+        "200": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplePayRegisteredDomains"
+              }
+            }
+          }
+        },
+        "201": {},
+        "400": {},
+        "401": {},
+        "403": {},
+        "404": {},
+        "500": {}
+      },
+      "x-resourceLevel": "account",
+      "x-oboSupported": true,
+      "x-scope": [
+        {
+          "scope": "payment_acceptance:write",
+          "group": "Payment Acceptance",
+          "resource_name": "Payment Acceptance",
+          "oauthSupported": true,
+          "apiKeySupported": true
+        }
+      ],
+      "sdkEmptyResponseStatuses": [
+        201
+      ]
+    },
+    "applepayRegisteredDomainsRemoveItems": {
+      "apiPath": "/api/v1/pa/config/applepay/registered_domains/remove_items",
+      "method": "post",
+      "requestBody": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "required": [
+                "items"
+              ],
+              "properties": {
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "minItems": 1
+                },
+                "reason": {
+                  "type": "string",
+                  "maxLength": 500
+                }
+              }
+            }
+          }
+        },
+        "required": true
+      },
+      "responses": {
+        "200": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplePayRegisteredDomains"
+              }
+            }
+          }
+        },
+        "201": {},
+        "400": {},
+        "401": {},
+        "403": {},
+        "404": {},
+        "500": {}
+      },
+      "x-resourceLevel": "account",
+      "x-oboSupported": true,
+      "x-scope": [
+        {
+          "scope": "payment_acceptance:write",
+          "group": "Payment Acceptance",
+          "resource_name": "Payment Acceptance",
+          "oauthSupported": true,
+          "apiKeySupported": true
+        }
+      ],
+      "sdkEmptyResponseStatuses": [
+        201
+      ]
+    }
+  },
+  "schemas": {
+    "ApplePayRegisteredDomains": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

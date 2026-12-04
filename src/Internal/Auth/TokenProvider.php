@@ -18,7 +18,9 @@ use SensitiveParameter;
 /** @internal Synchronous token reuse; PSR-16 does not provide a distributed lock. */
 final class TokenProvider
 {
-    /** @var array{token: string, expires_at: string}|null */
+    private const REFRESH_MARGIN_SECONDS = 60;
+
+    /** @var array{token: string, expires_at: string, refresh_at?: int}|null */
     private ?array $memory = null;
     private readonly string $cacheKey;
 
@@ -42,16 +44,12 @@ final class TokenProvider
     public function token(): string
     {
         $now = $this->now();
-        if ($this->valid($this->memory, $now)) {
+        if ($this->reusable($this->memory, $now)) {
             return $this->memory['token'];
         }
         if ($this->cache !== null) {
-            try {
-                $cached = $this->cache->get($this->cacheKey);
-            } catch (\Throwable) {
-                throw new ConfigurationException('The configured token cache failed.');
-            }
-            if ($this->valid($cached, $now)) {
+            $cached = $this->cached();
+            if ($this->reusable($cached, $this->now())) {
                 $this->memory = $cached;
                 return $cached['token'];
             }
@@ -64,17 +62,16 @@ final class TokenProvider
             $this->exchange->send('POST', '/api/v1/authentication/login', $headers),
             sensitiveValues: array_values($headers),
         );
-        if (!$this->valid($data, $this->now())) {
+        $now = $this->now();
+        if (!$this->validToken($data) || ($expiresAt = $this->expiry($data['expires_at'])) <= $now) {
             throw new ProtocolException('Airwallex login returned an invalid or expired token.');
         }
-        $record = ['token' => $data['token'], 'expires_at' => $data['expires_at']];
+        $margin = min(self::REFRESH_MARGIN_SECONDS, intdiv($expiresAt - $now, 2));
+        $refreshAt = $expiresAt - $margin;
+        $record = ['token' => $data['token'], 'expires_at' => $data['expires_at'], 'refresh_at' => $refreshAt];
         if ($this->cache !== null) {
             try {
-                $stored = $this->cache->set(
-                    $this->cacheKey,
-                    $record,
-                    max(1, $this->expiry($data['expires_at']) - $this->now()),
-                );
+                $stored = $this->cache->set($this->cacheKey, $record, $refreshAt - $now);
             } catch (\Throwable) {
                 throw new ConfigurationException('The configured token cache failed.');
             }
@@ -86,18 +83,37 @@ final class TokenProvider
         return $data['token'];
     }
 
-    public function invalidate(): void
+    public function invalidate(#[SensitiveParameter] string $rejectedToken): void
     {
-        $this->memory = null;
-        if ($this->cache !== null) {
-            try {
-                $deleted = $this->cache->delete($this->cacheKey);
-            } catch (\Throwable) {
-                throw new ConfigurationException('The configured token cache failed.');
-            }
-            if (!$deleted) {
-                throw new ConfigurationException('The configured token cache did not invalidate the token.');
-            }
+        if ($this->memory !== null && $this->memory['token'] === $rejectedToken) {
+            $this->memory = null;
+        }
+        if ($this->cache === null || !$this->cachedTokenMatches($rejectedToken)) {
+            return;
+        }
+        try {
+            $deleted = $this->cache->delete($this->cacheKey);
+        } catch (\Throwable) {
+            throw new ConfigurationException('The configured token cache failed.');
+        }
+        if (!$deleted && $this->cachedTokenMatches($rejectedToken)) {
+            throw new ConfigurationException('The configured token cache did not invalidate the token.');
+        }
+    }
+
+    /** @phpstan-impure */
+    private function cachedTokenMatches(#[SensitiveParameter] string $token): bool
+    {
+        $cached = $this->cached();
+        return is_array($cached) && ($cached['token'] ?? null) === $token;
+    }
+
+    private function cached(): mixed
+    {
+        try {
+            return $this->cache?->get($this->cacheKey);
+        } catch (\Throwable) {
+            throw new ConfigurationException('The configured token cache failed.');
         }
     }
 
@@ -126,14 +142,25 @@ final class TokenProvider
         return $now;
     }
 
-    /** @phpstan-assert-if-true array{token: string, expires_at: string} $data */
-    private function valid(#[SensitiveParameter] mixed $data, int $now): bool
+    /** @phpstan-assert-if-true array{token: string, expires_at: string, refresh_at?: int} $data */
+    private function reusable(#[SensitiveParameter] mixed $data, int $now): bool
+    {
+        if (!$this->validToken($data)) {
+            return false;
+        }
+        $expiresAt = $this->expiry($data['expires_at']);
+        $refreshAt = array_key_exists('refresh_at', $data)
+            ? $data['refresh_at'] : $expiresAt - self::REFRESH_MARGIN_SECONDS;
+        return is_int($refreshAt) && $now < $refreshAt && $refreshAt <= $expiresAt;
+    }
+
+    /** @phpstan-assert-if-true array{token: string, expires_at: string, refresh_at?: mixed} $data */
+    private function validToken(#[SensitiveParameter] mixed $data): bool
     {
         if (!is_array($data) || !is_string($data['token'] ?? null) || !is_string($data['expires_at'] ?? null)) {
             return false;
         }
-        return $data['token'] !== '' && preg_match('/[\x00-\x20\x7f]/', $data['token']) !== 1
-            && $this->expiry($data['expires_at']) > $now;
+        return $data['token'] !== '' && preg_match('/[\x00-\x20\x7f]/', $data['token']) !== 1;
     }
 
     private function expiry(string $timestamp): int

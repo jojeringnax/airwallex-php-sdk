@@ -91,9 +91,10 @@ final readonly class SandboxSession
         // Keep bounded response-protocol failures distinguishable from transport failures for existing callers.
         $request = $this->factory->createRequest('POST', Environment::Sandbox->baseUrl()
             . '/api/v1/simulation/pa/shopper_actions/' . $action);
+        $token = $this->simulationTokens->token();
         foreach (
             [
-            'Authorization' => 'Bearer ' . $this->simulationTokens->token(),
+            'Authorization' => 'Bearer ' . $token,
             'x-api-version' => '2026-08-21', 'Content-Type' => 'application/json',
             ] as $name => $value
         ) {
@@ -114,7 +115,7 @@ final readonly class SandboxSession
         if ($response->getStatusCode() >= 400) {
             $sensitive = $this->simulationTokens->sensitiveValues();
             if ($response->getStatusCode() === 401) {
-                $this->simulationTokens->invalidate();
+                $this->simulationTokens->invalidate($token);
             }
             (new ResponseDecoder())->decode(
                 $response,
