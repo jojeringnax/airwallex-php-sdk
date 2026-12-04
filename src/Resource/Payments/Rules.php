@@ -26,8 +26,9 @@ final class Rules
         }
         $identity = $body['request_id'] ?? null;
         if (
-            !is_string($identity) || $identity === ''
-            || ($operation !== 'verifyContinue' && self::length($identity) > 64)
+            array_key_exists('request_id', $body)
+            && (!is_string($identity) || $identity === ''
+                || ($operation !== 'verifyContinue' && self::length($identity) > 64))
         ) {
             Validator::fail();
         }

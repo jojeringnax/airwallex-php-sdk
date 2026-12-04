@@ -38,6 +38,11 @@ final readonly class Payments
         return new Payments\PaymentSessions($this->transport);
     }
 
+    public function applePayDomains(): Payments\ApplePayDomains
+    {
+        return new Payments\ApplePayDomains($this->transport);
+    }
+
     public function paymentAttempts(): Payments\PaymentAttempts
     {
         return new Payments\PaymentAttempts($this->transport);

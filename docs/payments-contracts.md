@@ -13,6 +13,7 @@ All paths below follow `/api/v1/pa`. The selected endpoint metadata reports `x-r
 | `paymentMethods()` | retrieve, list, disable | `payment_methods/{id}`, `payment_methods`, `payment_methods/{id}/disable`; disable requires `request_id` |
 | `paymentIntents()` | create, retrieve, list, confirm, continueConfirmation, capture, cancel | `payment_intents` with `/create`, `/{id}`, `/{id}/confirm`, `/{id}/confirm_continue`, `/{id}/capture`, `/{id}/cancel`; create requires `amount`, `currency`, `merchant_order_id`, `request_id`; every action requires `request_id` |
 | `paymentSessions()` | start | `payment_session/start`; requires `validation_url`, `initiative_context` and `request_id` |
+| `applePayDomains()` | list, add, remove | `config/applepay/registered_domains` with `/add_items` or `/remove_items` for mutations. See [Apple Pay domain registration](#apple-pay-domain-registration). |
 | `paymentAttempts()` | retrieve, list | `payment_attempts/{id}` and `payment_attempts` |
 | `refunds()` | create, retrieve, list | `refunds/create`, `refunds/{id}` and `refunds`; create requires `request_id` and an Intent or Attempt reference |
 
@@ -26,7 +27,7 @@ Create/update calls and Consent, Method and Intent mutations send POST with JSON
 
 Money and every schema `number` position use base-10 strings in PHP and exact JSON number tokens on the wire. This includes nested agreement amounts and micro-deposit arrays. Known integer positions remain integers within PHP range. The SDK performs no rounding, amount arithmetic, currency conversion or currency/method eligibility lookup; provider currency scale and account constraints remain authoritative. Numeric-looking metadata and IDs stay strings.
 
-Request identity remains consumer supplied. Descriptions constrain most `request_id` values to 64 characters; the selected Consent continuation description supplies no maximum, so the SDK imposes no invented cap there. Metadata accepts at most 50 string pairs, with keys up to 50 characters and values up to 500. Consent metadata's schema omits its dictionary value type; its documented character limits establish the string representation recorded as a bundle annotation. Explicit `terms_of_use.total_billing_cycles=null` is supported because its description defines an indefinite mandate. Other omitted/default-null descriptions do not establish arbitrary explicit-null request support.
+Where an operation requires a request identity, the consumer supplies it. Descriptions constrain most `request_id` values to 64 characters; the selected Consent continuation description supplies no maximum, so the SDK imposes no invented cap there. Metadata accepts at most 50 string pairs, with keys up to 50 characters and values up to 500. Consent metadata's schema omits its dictionary value type; its documented character limits establish the string representation recorded as a bundle annotation. Explicit `terms_of_use.total_billing_cycles=null` is supported because its description defines an indefinite mandate. Other omitted/default-null descriptions do not establish arbitrary explicit-null request support.
 
 Typed schema validation and documented local conditional checks cover identity, metadata, selected method payload branches, wallet token branches, ACH/Bacs verification inputs, saved-Method trigger information, pre-authorization capture settings, agreement fields/period units, verification override amounts and continuation payloads. Explicit Method ID reuse retains its operation schema without demanding replacement credentials. Date filters require valid ISO8601 timestamps with explicit timezones and preserve the supplied precision/offset. Remote resource state, authorization windows, remaining refundable/capturable amounts and provider-specific eligibility are evaluated by Airwallex. A named call issues its operation without a hidden preliminary fetch or automatic follow-on financial action.
 
@@ -70,7 +71,22 @@ Send the session as a JSON object to the browser and pass it to `element.complet
 
 The SDK calls its configured Airwallex API host with API version `2026-08-21`. Sandbox uses the documented `api.sandbox.airwallex.com` endpoint. The express demo uses `api-demo.airwallex.com`. The Native API guide documents `x-on-behalf-of` for eligible connected accounts that register their own domains. The product guides describe bearer authorization and give no scoped-key grant for this operation. [Sandbox environment](https://www.airwallex.com/docs/developer-tools/sandbox-environment/sandbox-environment-overview) · [Native API guide](https://www.airwallex.com/docs/payments/payment-methods/global/apple-pay/native-api)
 
-The application owns domain registration and browser integration. Airwallex documents `validation_error` for an unregistered domain. Deterministic tests exercise the SDK request and response for both call shapes and the documented error. The registered-domain session and unregistered-domain rejection still need account-specific Sandbox qualification. [Airwallex test scenarios](https://www.airwallex.com/docs/payments/test-and-go-live/integration-checklist) · [SDK #177](https://github.com/jojeringnax/airwallex-php-sdk/issues/177)
+The application owns [domain registration](#apple-pay-domain-registration) and browser integration. A Sandbox test for one merchant confirmed `validation_error` before registration, a session after registration, and a fully captured express checkout in Safari. The result applies to that merchant and checkout setup. Deterministic tests cover both request shapes and the unregistered-domain error. [Sandbox rejection](https://github.com/jojeringnax/airwallex-php-sdk/issues/177#issuecomment-7385741987) · [Sandbox session](https://github.com/jojeringnax/airwallex-php-sdk/issues/177#issuecomment-7409619230) · [Safari checkout](https://github.com/jojeringnax/airwallex-php-sdk/issues/177#issuecomment-7409864638)
+
+## Apple Pay domain registration
+
+Use `applePayDomains()` with the account that owns the merchant's Apple Pay domain settings. The Config reference checked on 2026-12-04 selected API `2026-08-21`. Its operations use `payment_acceptance:read` for list and `payment_acceptance:write` for add and remove. They support `x-on-behalf-of` for eligible platform delegation. Enable Apple Pay for the merchant and host the domain association file before adding a checkout domain. [Payments Config API](https://www.airwallex.com/docs/api/2026-08-21/payments/config) · [Apple Pay domain setup](https://www.airwallex.com/docs/payments/payment-methods/global/apple-pay/enable-apple-pay)
+
+```php
+$domains = $client->payments()->applePayDomains();
+$registered = $domains->list();
+$registeredAfterAdd = $domains->add([$verifiedCheckoutHostname]);
+$registeredAfterRemoval = $domains->remove([$retiredCheckoutHostname], 'Checkout host retired');
+```
+
+Pass a nonempty list of domain names. Add accepts up to 99 names per request. Airwallex enforces the 99-domain account limit and verifies each domain. Remove accepts an optional reason of up to 500 characters. Each HTTP 200 response returns the full account list in `items`. The selected API also lists HTTP 201 for add and remove without a response schema. An empty 201 body returns `[]`. Use `list()` in the same account to verify the current set after an uncertain mutation or a response without `items`. [Bundled Config contract](../resources/contracts/payments/apple_pay_domains.json)
+
+The reported Sandbox setup verified list and add. Removal is covered by deterministic SDK tests and still needs an account observation. [Sandbox domain evidence](https://github.com/jojeringnax/airwallex-php-sdk/issues/180)
 
 ## Refunds, errors and replay
 
@@ -78,11 +94,11 @@ A Refund refers to the original Intent or Attempt in the same effective account.
 
 The selected refund/capture contracts document `invalid_status_for_operation`, `amount_above_limit` and other endpoint-specific failures. Typed exceptions retain safe status/code/source; malformed errors and ambiguous transport outcomes follow [client diagnostics](client-configuration.md#responses-paging-and-failures). The SDK never retries a mutation or replaces its request identity. The Intent product guide explicitly describes returning the original create result when the same `request_id` is retried after a timeout, but supplies no replay window and establishes no replay contract for other mutations. Automatic mutation replay therefore remains disabled.
 
-All lists retain `items`/`has_more`, zero-based `page_num`, original filters and explicit account context, with one caller-selected page per call. No synchronization, persistence, retries of provider collection attempts, entitlement decision or refund completion inference is added.
+Numbered Payments lists retain `items`/`has_more`, zero-based `page_num`, original filters and explicit account context, with one caller-selected page per call. No synchronization, persistence, retries of provider collection attempts, entitlement decision or refund completion inference is added.
 
 ## Sources and evidence boundary
 
-Reviewed on 2026-11-08 with each API page reporting `currentVersion=2026-08-21` and specification `airwallex-openapi-2026-08-21.yaml` (`f3dcbacb0453ce7a4808b6e97305dac6`).
+The initial resource references below were reviewed on 2026-11-08 with each API page reporting `currentVersion=2026-08-21` and specification `airwallex-openapi-2026-08-21.yaml` (`f3dcbacb0453ce7a4808b6e97305dac6`).
 
 - [Payments Customers](https://www.airwallex.com/docs/api/payments/customers), [Consents](https://www.airwallex.com/docs/api/payments/payment_consents), [Methods](https://www.airwallex.com/docs/api/payments/payment_methods).
 - [Intents](https://www.airwallex.com/docs/api/payments/payment_intents), [Attempts](https://www.airwallex.com/docs/api/payments/payment_attempts), [Refunds](https://www.airwallex.com/docs/api/payments/refunds).
